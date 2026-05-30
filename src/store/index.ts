@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
+import { ask } from "@tauri-apps/plugin-dialog";
 
 export interface Preset {
   name:     string;
@@ -789,7 +790,19 @@ export const useStore = create<AppState>((set, get) => ({
   },
 
   checkoutBranch: async (branch) => {
-    const { workspaceRoot } = get();
+    const { workspaceRoot, gitStatus } = get();
+    if (gitStatus.length > 0) {
+      const confirmed = await ask(
+        "You have uncommitted changes. Switching branches may affect them. Do you want to continue?",
+        {
+          title: "Uncommitted Changes",
+          kind: "warning",
+          okLabel: "Continue Checkout",
+          cancelLabel: "Cancel",
+        },
+      );
+      if (!confirmed) return;
+    }
     try {
       await invoke("git_checkout", { repoPath: workspaceRoot, branch });
       get().refreshGit();
